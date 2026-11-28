@@ -46,6 +46,7 @@
         "yoctocolors-cjs": "^2.1.2"
     },
     "devDependencies": {
+        "@peculiar/x509": "^1.14.3",
         "@types/jest": "^30.0.0",
         "@types/node": "^24.5.2",
         "@types/unzipper": "^0.10.10",

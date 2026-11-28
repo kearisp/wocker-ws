@@ -8,6 +8,7 @@ import {
     AppFileSystemService,
     FileSystemManager,
     ProcessService,
+    StdoutService,
     EventService,
     FileSystem,
     Project,
@@ -36,6 +37,7 @@ export class ProjectController {
         protected readonly appService: AppService,
         protected readonly fs: AppFileSystemService,
         protected readonly processService: ProcessService,
+        protected readonly stdoutService: StdoutService,
         protected readonly projectService: ProjectService,
         protected readonly presetService: PresetService,
         protected readonly eventService: EventService,
@@ -1263,15 +1265,18 @@ export class ProjectController {
         @Option("name", "n")
         @Description("The name of the project")
         name?: string,
-        @Option("detach", "d")
-        @Description("Detach")
-        detach?: boolean,
+        @Option("follow", "f")
+        @Description("Follow")
+        follow?: boolean,
+        @Option("timestamps", "T")
+        @Description("With timestamps")
+        timestamps?: boolean,
         @Option("tail", "t")
         @Description("Number of lines to show from the end of the logs")
         tail?: number
     ): Promise<void> {
         const project = this.projectService.get(name);
 
-        await this.projectService.logs(project, detach, tail);
+        await this.projectService.logs(project, follow, timestamps, tail);
     }
 }

@@ -6,6 +6,7 @@ import {CertController} from "./controllers/CertController";
 import {ProxyController} from "./controllers/ProxyController";
 import {HttpAuthService} from "./services/HttpAuthService";
 import {CertService} from "./services/CertService";
+import {CaService} from "./services/CaService";
 import {ProxyService} from "./services/ProxyService";
 
 
@@ -22,7 +23,8 @@ import {ProxyService} from "./services/ProxyService";
     providers: [
         HttpAuthService,
         ProxyService,
-        CertService
+        CertService,
+        CaService
     ],
     exports: [
         ProxyService,

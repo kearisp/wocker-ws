@@ -2,10 +2,15 @@ import {
     AppService,
     EventService,
     FileSystem,
+    AppFileSystemService,
+    FILE_SYSTEM_DRIVER_KEY,
+    FileSystemDriver,
     Injectable,
+    Inject,
     LogService,
     PresetMode,
     ProcessService,
+    StdoutService,
     Project,
     ProjectType,
     ProjectRepository,
@@ -29,14 +34,18 @@ class PublicCli extends Cli {
 export class ProjectService extends CoreProjectService {
     public constructor(
         protected readonly appService: AppService,
+        protected readonly appFileSystemService: AppFileSystemService,
         protected readonly processService: ProcessService,
+        protected readonly stdoutService: StdoutService,
         protected readonly eventService: EventService,
         protected readonly dockerService: DockerService,
         protected readonly composeService: ComposeService,
         protected readonly projectRepository: ProjectRepository,
         protected readonly presetService: PresetService,
         protected readonly presetRepository: PresetRepository,
-        protected readonly logService: LogService
+        protected readonly logService: LogService,
+        @Inject(FILE_SYSTEM_DRIVER_KEY)
+        protected readonly fsDriver: FileSystemDriver
     ) {
         super();
     }
@@ -86,7 +95,8 @@ export class ProjectService extends CoreProjectService {
             case ProjectType.PRESET: {
                 let container = await this.dockerService.getContainer(project.containerName);
 
-                const fs = new FileSystem(project.path);
+                const fs = new FileSystem(project.path, this.fsDriver),
+                      dataFs = this.appFileSystemService.cd(`projects/${project.name}`);
 
                 if(!container) {
                     container = await this.dockerService.createContainer({
@@ -98,12 +108,11 @@ export class ProjectService extends CoreProjectService {
                         volumes: (project.volumes || []).map((volume: string): string => {
                             const parsed = Volume.parse(volume);
 
-                            if(!parsed.isHostPath()) {
-                                return volume;
-                            }
-
                             if(parsed.source.startsWith("~")) {
                                 parsed.source = Path.join(OS.homedir(), parsed.source.slice(1));
+                            }
+                            else if(parsed.source.startsWith("@")) {
+                                parsed.source = dataFs.path(parsed.source.slice(1));
                             }
                             else if(parsed.source.startsWith(".")) {
                                 parsed.source = fs.path(parsed.source);
@@ -319,7 +328,7 @@ export class ProjectService extends CoreProjectService {
             case ProjectType.DOCKERFILE:
             case ProjectType.PRESET:
                 await this.dockerService.exec(project.containerName, {
-                    tty: this.processService.stdout.isTTY ?? false,
+                    tty: this.stdoutService.isTTY,
                     attach: true,
                     cmd: command
                 });
@@ -339,7 +348,7 @@ export class ProjectService extends CoreProjectService {
         }
     }
 
-    public async logs(project: Project, detach?: boolean, tail?: number): Promise<void> {
+    public async logs(project: Project, follow?: boolean, timestamps?: boolean, tail?: number): Promise<void> {
         switch(project.type) {
             case ProjectType.IMAGE:
             case ProjectType.DOCKERFILE:
@@ -350,20 +359,11 @@ export class ProjectService extends CoreProjectService {
                     throw new Error("Project not started");
                 }
 
-                if(!detach) {
-                    await this.dockerService.logs(container, {tail});
-                }
-                else {
-                    const data = await container.logs({
-                        stdout: true,
-                        stderr: true,
-                        follow: false,
-                        tail
-                    });
-
-                    this.processService.write(data);
-                }
-
+                await this.dockerService.logs(container, {
+                    timestamps,
+                    tail,
+                    follow
+                });
                 break;
             }
 
