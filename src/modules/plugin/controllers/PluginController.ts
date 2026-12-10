@@ -38,6 +38,7 @@ export class PluginController {
     }
 
     @Command("plugin:remove <...names>")
+    @Command("plugin:uninstall <...names>")
     @Description("Remove a plugin")
     public async remove(
         @Param("names")
