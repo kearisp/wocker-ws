@@ -7,6 +7,7 @@ import {
     Option
 } from "@wocker/core";
 import {CertService} from "../services/CertService";
+import {CaService} from "../services/CaService";
 import {ProjectService} from "../../project";
 
 
@@ -15,8 +16,15 @@ import {ProjectService} from "../../project";
 export class CertController {
     public constructor(
         protected readonly projectService: ProjectService,
-        protected readonly certService: CertService
+        protected readonly certService: CertService,
+        protected readonly caService: CaService
     ) {}
+
+    @Command("ca")
+    @Description("Show root CA status")
+    public async ca(): Promise<string> {
+        return this.caService.status();
+    }
 
     @Command("certs")
     @Description("Show certs")
@@ -29,11 +37,8 @@ export class CertController {
     public async createCert(
         @Param("cert")
         certName?: string,
-        @Option("dns", {
-            type: "string",
-            alias: "d",
-            description: "DNS for cert"
-        })
+        @Option("dns", "d")
+        @Description("DNS for cert")
         dns?: string[]
     ): Promise<void> {
         await this.certService.generate(certName, dns);
@@ -44,11 +49,8 @@ export class CertController {
     public async use(
         @Param("cert")
         certName?: string,
-        @Option("name", {
-            type: "string",
-            alias: "n",
-            description: "The name of the project"
-        })
+        @Option("name", "n")
+        @Description("The name of the project")
         name?: string
     ): Promise<void> {
         const project = this.projectService.get(name);
@@ -59,11 +61,8 @@ export class CertController {
     @Command("cert:remove")
     @Description("Remove cert")
     public async remove(
-        @Option("name", {
-            type: "string",
-            alias: "n",
-            description: "The name of the project"
-        })
+        @Option("name", "n")
+        @Description("The name of the project")
         name?: string
     ): Promise<void> {
         const project = this.projectService.get(name);

@@ -4,18 +4,17 @@ import {
     AppService,
     LogService,
     Version,
-    VersionRule
+    VersionRange
 } from "@wocker/core";
 import CliTable from "cli-table3";
 import colors from "yoctocolors-cjs";
 import {PackageManager, RegistryService} from "../../package-manager";
 import {Plugin} from "../../../makes";
+import {PLUGIN_VERSION_RANGE} from "../../../env";
 
 
 @Injectable()
 export class PluginService {
-    protected rule = "1.x.x";
-
     public constructor(
         protected readonly appService: AppService,
         protected readonly pm: PackageManager,
@@ -66,8 +65,8 @@ export class PluginService {
         const fullName = `${prefix}${name}${suffix}`;
 
         const currentVersion = await this.getCurrentVersion(fullName),
-              wRule = VersionRule.parse(this.rule),
-              rule = VersionRule.parse(version === "latest" ? "x" : version || this.rule);
+              wRule = VersionRange.parse(PLUGIN_VERSION_RANGE),
+              rule = VersionRange.parse(version === "latest" || !version ? "x" : version);
 
         const packageInfo = await this.registryService.getPackageInfo(fullName);
 
