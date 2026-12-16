@@ -4,9 +4,9 @@ import {
     Description,
     Option,
     Param,
-    AppService,
-    isSensitivePath
+    AppService
 } from "@wocker/core";
+import {isSensitivePath} from "@wocker/helpers";
 import {promptInput} from "@wocker/prompts";
 import OS from "os";
 import Path from "path";

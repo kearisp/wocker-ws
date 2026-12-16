@@ -65,8 +65,8 @@ jobs:
                 labels: wocker
                 published: "true"
 
-    unpublish-beta:
-        name: Unpublish beta versions
+    unpublish-prerelease:
+        name: Unpublish prereleases
         if: ${{ github.repository_owner == 'kearisp' }}
         runs-on: ubuntu-latest
         environment: publish
@@ -79,9 +79,9 @@ jobs:
             uses: actions/setup-node@v7
             with:
                 node-version: 24
-                registry-url: 'https://registry.npmjs.org'
+                registry-url: "https://registry.npmjs.org"
 
-          - name: Unpublish previous beta versions
+          - name: Unpublish prereleases of the released version
             shell: bash
             env:
                 NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
@@ -90,13 +90,13 @@ jobs:
                 PACKAGE_VERSION=$(npm pkg get version | sed -e 's/^"//' -e 's/"$//')
                 ESCAPED_VERSION=$(printf '%s' "$PACKAGE_VERSION" | sed 's/\./\\./g')
                 VERSIONS=$(npm view $PACKAGE_NAME versions --json | jq -r '.[]')
-                BETA_VERSIONS=$(echo "$VERSIONS" | grep -E "$ESCAPED_VERSION-beta\.[0-9]+$" || echo "")
+                PRERELEASE_VERSIONS=$(echo "$VERSIONS" | grep -E "^$ESCAPED_VERSION-[a-z]+\.[0-9]+$" || echo "")
 
                 echo "$PACKAGE_NAME@$PACKAGE_VERSION"
-                echo "BETA_VERSIONS: $BETA_VERSIONS"
+                echo "PRERELEASE_VERSIONS: $PRERELEASE_VERSIONS"
 
-                for VERSION in $BETA_VERSIONS; do
+                for VERSION in $PRERELEASE_VERSIONS; do
                     echo "Unpublishing $VERSION"
-                    npm deprecate $PACKAGE_NAME@$VERSION "This is the beta version. Why can't it be deleted?" || echo ""
+                    npm deprecate $PACKAGE_NAME@$VERSION "This is a prerelease version. Why can't it be deleted?" || echo ""
                     npm unpublish $PACKAGE_NAME@$VERSION --force || echo ""
                 done

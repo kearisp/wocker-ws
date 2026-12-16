@@ -1,9 +1,24 @@
+import {
+    Injectable,
+    StdinService,
+    StdoutService,
+    StderrService
+} from "@wocker/core";
+import {exec, spawn} from "@wocker/helpers";
 import {PackageManagerProvider} from "../types/PackageManagerProvider";
 import {Package} from "../types/Package";
-import {exec} from "../../../utils";
 
 
+@Injectable()
 export class PnpmProvider extends PackageManagerProvider {
+    public constructor(
+        protected readonly stdinService: StdinService,
+        protected readonly stdoutService: StdoutService,
+        protected readonly stderrService: StderrService
+    ) {
+        super();
+    }
+
     public async getPackages(): Promise<Package[]> {
         const res = await exec("pnpm ls -g --json"),
               data = JSON.parse(res),
@@ -23,16 +38,26 @@ export class PnpmProvider extends PackageManagerProvider {
     }
 
     public async install(name: string, version?: string): Promise<void> {
-        const command = `pnpm add -g ${version ? `${name}@${version}` : name}`;
+        const args = ["add", "-g", version ? `${name}@${version}` : name];
 
-        console.info(`> ${command}`);
-        await exec(command);
+        this.stdoutService.write(`> pnpm ${args.join(" ")}\n`);
+
+        await spawn("pnpm", args, {
+            stdin: this.stdinService.stream,
+            stdout: this.stdoutService.stream,
+            stderr: this.stderrService.stream
+        });
     }
 
     public async uninstall(name: string): Promise<void> {
-        const command = `pnpm remove -g ${name}`;
+        const args = ["remove", "-g", name];
 
-        console.info(`> ${command}`);
-        await exec(command);
+        this.stdoutService.write(`> pnpm ${args.join(" ")}\n`);
+
+        await spawn("pnpm", args, {
+            stdin: this.stdinService.stream,
+            stdout: this.stdoutService.stream,
+            stderr: this.stderrService.stream
+        });
     }
 }

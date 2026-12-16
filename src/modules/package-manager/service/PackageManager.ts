@@ -12,7 +12,10 @@ import {PackageManagerProvider} from "../types/PackageManagerProvider";
 @Injectable("PACKAGE_MANAGER_SERVICE")
 export class PackageManager {
     public constructor(
-        protected readonly appService: AppService
+        protected readonly appService: AppService,
+        protected readonly npmProvider: NpmProvider,
+        protected readonly pnpmProvider: PnpmProvider,
+        protected readonly yarnProvider: YarnProvider
     ) {}
 
     public async getManager(): Promise<PackageManagerProvider> {
@@ -41,13 +44,13 @@ export class PackageManager {
 
         switch(this.appService.config.pm) {
             case "npm":
-                return new NpmProvider();
+                return this.npmProvider;
 
             case "pnpm":
-                return new PnpmProvider();
+                return this.pnpmProvider;
 
             case "yarn":
-                return new YarnProvider();
+                return this.yarnProvider;
         }
     }
 

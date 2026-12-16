@@ -1,10 +1,19 @@
 import {describe, it, expect, beforeEach, jest} from "@jest/globals";
-import {AppService, FILE_SYSTEM_DRIVER_KEY, WOCKER_DATA_DIR_KEY} from "@wocker/core";
+import {AppService, StdoutService, FILE_SYSTEM_DRIVER_KEY, WOCKER_DATA_DIR_KEY} from "@wocker/core";
 import {Test} from "@wocker/testing";
+import FS from "fs";
 import {vol} from "memfs";
 import {PluginService} from "./PluginService";
 import {PackageManager, RegistryService} from "../../package-manager";
+import {resolveLinkedPackage} from "../../../utils/resolveLinkedPackage";
 import {WOCKER_DATA_DIR} from "../../../env";
+
+
+jest.mock("../../../utils/resolveLinkedPackage", () => ({
+    resolveLinkedPackage: jest.fn(() => null)
+}));
+
+const resolveLinkedPackageMock = resolveLinkedPackage as jest.MockedFunction<typeof resolveLinkedPackage>;
 
 
 describe("PluginService.install", (): void => {
@@ -26,6 +35,10 @@ describe("PluginService.install", (): void => {
         vol.reset();
         versions = [];
         pm.install.mockClear();
+        registryService.getPackageInfo.mockClear();
+        resolveLinkedPackageMock.mockReset();
+        resolveLinkedPackageMock.mockReturnValue(null);
+        jest.restoreAllMocks();
     });
 
     const install = async (pluginName: string, version?: string) => {
@@ -102,5 +115,41 @@ describe("PluginService.install", (): void => {
 
         await expect(install("db")).rejects.toThrow("No matching version found for @wocker/db-plugin@latest.");
         expect(pm.install).not.toHaveBeenCalled();
+    });
+
+    describe("local (workspace or linked) plugin", (): void => {
+        const mockLocal = (version: string, loads: boolean = true): void => {
+            resolveLinkedPackageMock.mockReturnValue("/repo/plugins/kb");
+            jest.spyOn(FS, "readFileSync").mockReturnValueOnce(JSON.stringify({version}));
+            jest.spyOn(PluginService.prototype, "checkPlugin").mockResolvedValue(loads);
+        };
+
+        it("activates it without the registry or the package manager", async (): Promise<void> => {
+            mockLocal("0.0.1");
+
+            const appService = await install("kb");
+
+            expect(resolveLinkedPackageMock).toHaveBeenCalledWith("@wocker/kb-plugin", expect.any(String));
+            expect(registryService.getPackageInfo).not.toHaveBeenCalled();
+            expect(pm.install).not.toHaveBeenCalled();
+            expect(appService.config.plugins).toEqual([{name: "@wocker/kb-plugin", env: "latest"}]);
+        });
+
+        it("warns but still activates a version outside the supported range", async (): Promise<void> => {
+            mockLocal("2.0.0");
+            const write = jest.spyOn(StdoutService.prototype, "write").mockImplementation(() => true);
+
+            const appService = await install("kb");
+
+            expect(write).toHaveBeenCalledWith(expect.stringContaining("@wocker/kb-plugin@2.0.0"));
+            expect(appService.config.plugins).toEqual([{name: "@wocker/kb-plugin", env: "latest"}]);
+        });
+
+        it("refuses when the local plugin can't be loaded", async (): Promise<void> => {
+            mockLocal("0.0.1", false);
+
+            await expect(install("kb")).rejects.toThrow("Failed to load local plugin @wocker/kb-plugin");
+            expect(pm.install).not.toHaveBeenCalled();
+        });
     });
 });

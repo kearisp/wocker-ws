@@ -1,11 +1,24 @@
-import {Injectable} from "@wocker/core";
+import {
+    Injectable,
+    StdinService,
+    StdoutService,
+    StderrService
+} from "@wocker/core";
+import {exec, spawn} from "@wocker/helpers";
 import {PackageManagerProvider} from "../types/PackageManagerProvider";
 import {Package} from "../types/Package";
-import {exec} from "../../../utils";
 
 
 @Injectable()
 export class NpmProvider extends PackageManagerProvider {
+    public constructor(
+        protected readonly stdinService: StdinService,
+        protected readonly stdoutService: StdoutService,
+        protected readonly stderrService: StderrService
+    ) {
+        super();
+    }
+
     public async getPackages(): Promise<Package[]> {
         const res = await exec("npm ls -g --json");
 
@@ -23,19 +36,26 @@ export class NpmProvider extends PackageManagerProvider {
     }
 
     public async install(name: string, version?: string): Promise<void> {
-        const command = `npm install -g ${version ? `${name}@${version}` : name}`;
+        const args = ["install", "-g", version ? `${name}@${version}` : name];
 
-        console.info(`> ${command}`);
+        this.stdoutService.write(`> npm ${args.join(" ")}\n`);
 
-        await exec(command);
-        // await spawn("npm", ["i", "-g", plugin.name]);
+        await spawn("npm", args, {
+            stdin: this.stdinService.stream,
+            stdout: this.stdoutService.stream,
+            stderr: this.stderrService.stream
+        });
     }
 
     public async uninstall(name: string): Promise<void> {
-        const command = `npm uninstall -g ${name}`;
+        const args = ["uninstall", "-g", name];
 
-        console.info(`> ${command}`);
+        this.stdoutService.write(`> npm ${args.join(" ")}\n`);
 
-        await exec(command);
+        await spawn("npm", args, {
+            stdin: this.stdinService.stream,
+            stdout: this.stdoutService.stream,
+            stderr: this.stderrService.stream
+        });
     }
 }

@@ -15,11 +15,10 @@ import {
     ProjectType,
     ProjectLayerType,
     Completion,
-    isSensitivePath,
     EnvConfig
 } from "@wocker/core";
 import {DockerService} from "@wocker/docker-module";
-import {Volume} from "@wocker/helpers";
+import {isSensitivePath, Volume} from "@wocker/helpers";
 import {promptConfirm, promptSelect, promptInput} from "@wocker/prompts";
 import OS from "os";
 import Path from "path";
@@ -377,7 +376,7 @@ export class ProjectController {
             for(const key in config.buildArgs) {
                 const overridden = project.origin(["buildArgs", key]) !== scope;
 
-                if(overridden && !this.processService.stdout.isTTY) {
+                if(overridden && !this.stdoutService.isTTY) {
                     continue;
                 }
 
@@ -406,7 +405,7 @@ export class ProjectController {
                 for(const key in config.services[serviceName].buildArgs) {
                     const overridden = project.origin(["services", serviceName, "buildArgs", key]) !== scope;
 
-                    if(overridden && !this.processService.stdout.isTTY) {
+                    if(overridden && !this.stdoutService.isTTY) {
                         continue;
                     }
 
@@ -446,7 +445,7 @@ export class ProjectController {
                 if(config.buildArgs && key in config.buildArgs) {
                     const overridden = scope !== project.origin(["buildArgs", key]);
 
-                    if(overridden && !this.processService.stdout.isTTY) {
+                    if(overridden && !this.stdoutService.isTTY) {
                         continue;
                     }
 
@@ -468,7 +467,7 @@ export class ProjectController {
 
                         const overridden = project.origin(["services", serviceName, "buildArgs", key]) !== scope;
 
-                        if(overridden && !this.processService.stdout.isTTY) {
+                        if(overridden && !this.stdoutService.isTTY) {
                             continue;
                         }
 
@@ -793,7 +792,7 @@ export class ProjectController {
                 for(const key in config.env) {
                     const overridden = scope !== project.origin(["env", key]);
 
-                    if(overridden && !this.processService.stdout.isTTY) {
+                    if(overridden && !this.stdoutService.isTTY) {
                         continue;
                     }
 
@@ -819,7 +818,7 @@ export class ProjectController {
                         for(const key in config.services[serviceName].env) {
                             const overridden = project.origin(["services", serviceName, "env", key]) !== scope;
 
-                            if(overridden && !this.processService.stdout.isTTY) {
+                            if(overridden && !this.stdoutService.isTTY) {
                                 continue;
                             }
 
@@ -882,7 +881,7 @@ export class ProjectController {
 
                     const overridden = project.origin(["env", key]) !== scope;
 
-                    if(overridden && !this.processService.stdout.isTTY) {
+                    if(overridden && !this.stdoutService.isTTY) {
                         continue;
                     }
 
