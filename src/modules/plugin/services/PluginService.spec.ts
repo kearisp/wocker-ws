@@ -1,10 +1,11 @@
 import {describe, it, expect, beforeEach, jest} from "@jest/globals";
-import {AppService, StdoutService, FILE_SYSTEM_DRIVER_KEY, WOCKER_DATA_DIR_KEY} from "@wocker/core";
+import {AppService, StdoutService, Plugin as PluginDecorator, FILE_SYSTEM_DRIVER_KEY, WOCKER_DATA_DIR_KEY} from "@wocker/core";
 import {Test} from "@wocker/testing";
 import FS from "fs";
 import {vol} from "memfs";
 import {PluginService} from "./PluginService";
 import {PackageManager, RegistryService} from "../../package-manager";
+import {Plugin} from "../../../makes";
 import {resolveLinkedPackage} from "../../../utils/resolveLinkedPackage";
 import {WOCKER_DATA_DIR} from "../../../env";
 
@@ -14,6 +15,10 @@ jest.mock("../../../utils/resolveLinkedPackage", () => ({
 }));
 
 const resolveLinkedPackageMock = resolveLinkedPackage as jest.MockedFunction<typeof resolveLinkedPackage>;
+
+// Stands in for the real workspace plugins, whose controllers need app providers absent from this module.
+@PluginDecorator({name: "stub"})
+class StubPlugin {}
 
 
 describe("PluginService.install", (): void => {
@@ -39,6 +44,7 @@ describe("PluginService.install", (): void => {
         resolveLinkedPackageMock.mockReset();
         resolveLinkedPackageMock.mockReturnValue(null);
         jest.restoreAllMocks();
+        jest.spyOn(PluginService.prototype, "import").mockResolvedValue(new Plugin(StubPlugin));
     });
 
     const install = async (pluginName: string, version?: string) => {
