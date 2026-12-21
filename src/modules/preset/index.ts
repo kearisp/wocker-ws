@@ -1,7 +1,8 @@
-import {Module} from "@wocker/core";
+import {ExternalPresetProvider, GithubPresetProvider, Module} from "@wocker/core";
 import DockerModule from "@wocker/docker-module";
 import {PresetController} from "./controllers/PresetController";
 import {PresetListener} from "./controllers/PresetListener";
+import {InternalPresetProvider} from "./providers/InternalPresetProvider";
 import {PresetRepository} from "./repositories/PresetRepository";
 import {PresetService} from "./services/PresetService";
 
@@ -15,6 +16,9 @@ import {PresetService} from "./services/PresetService";
         PresetListener
     ],
     providers: [
+        InternalPresetProvider,
+        GithubPresetProvider,
+        ExternalPresetProvider,
         PresetRepository,
         PresetService
     ],

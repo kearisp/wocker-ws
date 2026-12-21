@@ -1,11 +1,14 @@
 import {describe, it, expect, beforeEach} from "@jest/globals";
 import {
+    ExternalPresetProvider,
+    GithubPresetProvider,
     PresetSource,
     FILE_SYSTEM_DRIVER_KEY,
     WOCKER_DATA_DIR_KEY
 } from "@wocker/core";
 import {Test} from "@wocker/testing";
 import {vol} from "memfs";
+import {InternalPresetProvider} from "../providers/InternalPresetProvider";
 import {PresetRepository} from "./PresetRepository";
 import {WOCKER_DATA_DIR, PRESETS_DIR} from "../../../env";
 
@@ -63,6 +66,9 @@ describe("PresetRepository", (): void => {
         return await Test
             .createTestingModule({
                 providers: [
+                    InternalPresetProvider,
+                    GithubPresetProvider,
+                    ExternalPresetProvider,
                     PresetRepository
                 ]
             })

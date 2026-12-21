@@ -4,6 +4,8 @@ import {
     AsyncStorage,
     Container,
     ApplicationContext,
+    ExternalPresetProvider,
+    GithubPresetProvider,
     ProcessService,
     ProjectType,
     ProjectRepository,
@@ -14,6 +16,7 @@ import DockerModule, {Fixtures} from "@wocker/docker-mock-module";
 import {Test} from "@wocker/testing";
 import {KeystoreModule} from "../../keystore";
 import {PresetService, PresetRepository} from "../../preset";
+import {InternalPresetProvider} from "../../preset/providers/InternalPresetProvider";
 import {ProjectService} from "./ProjectService";
 import {ROOT_DIR, WOCKER_DATA_DIR} from "../../../env";
 import {CoreModule} from "../../core";
@@ -95,6 +98,9 @@ describe("ProjectService", (): void => {
                     ProjectService,
                     ProjectRepository,
                     PresetService,
+                    InternalPresetProvider,
+                    GithubPresetProvider,
+                    ExternalPresetProvider,
                     PresetRepository
                 ],
                 exports: [
