@@ -4,8 +4,7 @@ import {
     DynamicModule,
     AppService,
     AppFileSystemService,
-    LogService,
-    PLUGIN_DIR_KEY
+    LogService
 } from "@wocker/core";
 import {SLOW_PLUGIN_IMPORT_MS} from "../../env";
 import {CoreModule} from "../core";
@@ -28,13 +27,11 @@ export class PluginModule {
             module: PluginModule,
             inject: [
                 AppService,
-                AppFileSystemService,
                 LogService,
                 PluginService
             ],
             useFactory: async (
                 appService: AppService,
-                fs: AppFileSystemService,
                 logService: LogService,
                 pluginService: PluginService
             ) => {
@@ -50,15 +47,9 @@ export class PluginModule {
                             logService.warn(`Plugin ${pluginRef.name} took ${duration}ms to load`);
                         }
 
-                        imports.push({
-                            module: plugin.type,
-                            providers: [
-                                {
-                                    provide: PLUGIN_DIR_KEY,
-                                    useValue: fs.path("plugins", plugin.name)
-                                }
-                            ]
-                        });
+                        imports.push(
+                            pluginService.getModuleDefinition(plugin)
+                        );
                     }
                     catch(err) {
                         logService.error(err.message, {

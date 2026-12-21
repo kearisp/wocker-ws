@@ -5,9 +5,10 @@
 .DS_Store
 
 # Source code
-/src
 /fixtures
+/src
 /test
+*.spec.ts
 *.spec.js
 
 # Builds
@@ -16,6 +17,7 @@
 
 # Build configs
 /.env
+/.secrets
 /package-lock.json
 /tsconfig.json
 /tsconfig.build.json
@@ -31,6 +33,6 @@ jspm_packages/
 .pnp.js
 
 # Development tools
+/.github
 /.gitignore
 /.gitmodules
-/.github

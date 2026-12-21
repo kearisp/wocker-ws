@@ -2,25 +2,38 @@ import {
     Cli,
     Injectable,
     AppService,
+    AppFileSystemService,
+    StdoutService,
     LogService,
     Version,
-    VersionRange
+    VersionRange,
+    Container,
+    Scanner,
+    DynamicModule,
+    PLUGIN_DIR_KEY,
+    MODULE_KEY
 } from "@wocker/core";
 import CliTable from "cli-table3";
+import FS from "fs";
+import Path from "path";
 import colors from "yoctocolors-cjs";
-import {PackageManager, RegistryService} from "../../package-manager";
 import {Plugin} from "../../../makes";
-import {PLUGIN_VERSION_RANGE} from "../../../env";
+import {PackageManager, RegistryService} from "../../package-manager";
+import {normalizePluginName, resolveLinkedPackage} from "../../../utils";
+import {PLUGIN_VERSION_RANGE, ROOT_DIR} from "../../../env";
 
 
 @Injectable()
 export class PluginService {
     public constructor(
         protected readonly appService: AppService,
+        protected readonly fs: AppFileSystemService,
         protected readonly pm: PackageManager,
         protected readonly registryService: RegistryService,
         protected readonly logService: LogService,
-        protected readonly cli: Cli
+        protected readonly cli: Cli,
+        protected readonly container: Container,
+        protected readonly stdoutService: StdoutService
     ) {}
 
     public getPluginsTable(): string {
@@ -56,14 +69,63 @@ export class PluginService {
     }
 
     public async install(pluginName: string, version: string = "latest"): Promise<void> {
-        const [,
-            prefix = "@wocker/",
-            name,
-            suffix = "-plugin"
-        ] = /^(@wocker\/)?(\w+)(-plugin)?$/.exec(pluginName) || [];
+        const fullName = normalizePluginName(pluginName),
+              localDir = resolveLinkedPackage(fullName, ROOT_DIR);
 
-        const fullName = `${prefix}${name}${suffix}`;
+        if(localDir) {
+            await this.useLocalPackage(fullName, localDir);
+        }
+        else {
+            await this.installPackage(fullName, version);
+        }
 
+        if(!this.appService.hasPlugin(fullName)) {
+            const plugin = await this.import(fullName);
+
+            const scanner = new Scanner(this.container);
+
+            await scanner.scan(
+                this.getModuleDefinition(plugin)
+            );
+
+            const pluginModule = this.container.getModule(plugin.type);
+
+            const module = pluginModule.get(MODULE_KEY);
+
+            if(typeof module.onPluginInstall === "function") {
+                await module.onPluginInstall();
+            }
+
+            this.appService.addPlugin(fullName, version);
+        }
+
+        this.stdoutService.write(`Plugin ${fullName} activated\n`);
+    }
+
+    public getModuleDefinition(plugin: Plugin): DynamicModule {
+        return {
+            module: plugin.type,
+            providers: [
+                {provide: PLUGIN_DIR_KEY, useValue: this.fs.path("plugins", plugin.name)}
+            ]
+        };
+    }
+
+    protected async useLocalPackage(fullName: string, localDir: string): Promise<void> {
+        const {version} = JSON.parse(FS.readFileSync(Path.join(localDir, "package.json"), "utf8"));
+
+        if(!VersionRange.parse(PLUGIN_VERSION_RANGE).match(version, true)) {
+            this.stdoutService.write(colors.yellow(`Local ${fullName}@${version} is outside the supported range ${PLUGIN_VERSION_RANGE}\n`));
+        }
+
+        if(!await this.checkPlugin(fullName)) {
+            throw new Error(`Failed to load local plugin ${fullName} from ${localDir}. Is it built?`);
+        }
+
+        this.stdoutService.write(`Using local ${fullName} from ${localDir}\n`);
+    }
+
+    protected async installPackage(fullName: string, version: string): Promise<void> {
         const currentVersion = await this.getCurrentVersion(fullName),
               wRule = VersionRange.parse(PLUGIN_VERSION_RANGE),
               rule = VersionRange.parse(version === "latest" || !version ? "x" : version);
@@ -89,28 +151,39 @@ export class PluginService {
         if((!currentVersion || currentVersion !== bestSatisfyingVersion) || !await this.checkPlugin(fullName)) {
             await this.pm.install(fullName, bestSatisfyingVersion);
         }
-
-        this.appService.addPlugin(fullName, version);
-
-        console.info(`Plugin ${fullName} activated`);
     }
 
-    public async uninstall(pluginName: string): Promise<void> {
-        const [,
-            prefix = "@wocker/",
-            name,
-            suffix = "-plugin"
-        ] = /^(@wocker\/)?(\w+)(-plugin)?$/.exec(pluginName) || [];
+    public async uninstall(pluginName: string, force?: boolean): Promise<void> {
+        const fullName = normalizePluginName(pluginName);
 
-        const fullName = `${prefix}${name}${suffix}`;
+        if(!this.appService.hasPlugin(fullName)) {
+            this.stdoutService.write(`Plugin ${fullName} is not installed\n`);
+            return;
+        }
 
-        if(await this.checkPlugin(fullName)) {
+        try {
+            const plugin = await this.import(fullName),
+                  module = this.container.getModule(plugin.type).get(MODULE_KEY);
+
+            if(typeof module.onPluginUninstall === "function") {
+                await module.onPluginUninstall();
+            }
+        }
+        catch(err) {
+            if(!force) {
+                throw err;
+            }
+
+            this.logService.warn(`Uninstall hook of ${fullName} failed: ${err.message}`);
+        }
+
+        if(!resolveLinkedPackage(fullName, ROOT_DIR) && await this.checkPlugin(fullName)) {
             await this.pm.uninstall(fullName);
         }
 
         this.appService.removePlugin(fullName);
 
-        console.info(`Plugin ${fullName} deactivated`);
+        this.stdoutService.write(`Plugin ${fullName} deactivated\n`);
     }
 
     public async import(name: string): Promise<Plugin> {
@@ -121,24 +194,24 @@ export class PluginService {
 
     public async update(): Promise<void> {
         if(this.appService.plugins.length === 0) {
-            console.info("No plugins installed");
+            this.stdoutService.write("No plugins installed\n");
             return;
         }
 
         for(const plugin of this.appService.plugins) {
-            console.info(`Checking ${plugin.name}...`);
+            this.stdoutService.write(`Checking ${plugin.name}...\n`);
 
             try {
                 await this.install(plugin.name, plugin.env);
             }
             catch(err) {
-                console.info(err.message);
+                this.stdoutService.write(`${err.message}\n`);
 
                 this.logService.error(err.message);
             }
         }
 
-        console.info("Done");
+        this.stdoutService.write("Done\n");
     }
 
     protected async getCurrentVersion(name: string): Promise<string|null> {
