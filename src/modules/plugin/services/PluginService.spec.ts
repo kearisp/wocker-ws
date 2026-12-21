@@ -16,7 +16,6 @@ jest.mock("../../../utils/resolveLinkedPackage", () => ({
 
 const resolveLinkedPackageMock = resolveLinkedPackage as jest.MockedFunction<typeof resolveLinkedPackage>;
 
-// Stands in for the real workspace plugins, whose controllers need app providers absent from this module.
 @PluginDecorator({name: "stub"})
 class StubPlugin {}
 
