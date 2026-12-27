@@ -8,10 +8,9 @@ import {
     PresetSource,
     AppService,
     ProcessService,
-    AppFileSystemService,
-    Version,
-    VersionRange
+    AppFileSystemService
 } from "@wocker/core";
+import {Version, VersionRange} from "@wocker/helpers";
 import {promptSelect, promptInput, promptConfirm, normalizeOptions} from "@wocker/prompts";
 import crypto from "crypto";
 import {PresetRepository} from "../repositories/PresetRepository";
@@ -226,19 +225,8 @@ export class PresetService {
     }
 
     public get(name?: string): Preset {
-        let version: string | undefined;
-
-        if(name) {
-            const at = name.lastIndexOf("@");
-
-            if(at > 0) {
-                version = name.slice(at + 1);
-                name = name.slice(0, at);
-            }
-        }
-
         const preset = name
-            ? this.presetRepository.searchOne({name, version})
+            ? this.presetRepository.get(name)
             : this.presetRepository.searchOne({path: this.processService.pwd()});
 
         if(!preset) {
@@ -477,7 +465,8 @@ export class PresetService {
 
             return this.presetRepository.searchOne({
                 name: config.name,
-                version: config.version
+                version: config.version,
+                source: PresetSource.GITHUB
             });
         }
         finally {
@@ -500,8 +489,6 @@ export class PresetService {
             throw new Error("Preset not found");
         }
 
-        this.fs.rm(`presets/${preset.name}@${preset.version}`, {
-            recursive: true
-        });
+        preset.delete();
     }
 }

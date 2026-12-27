@@ -1,11 +1,19 @@
 import {describe, it, expect, beforeEach, jest} from "@jest/globals";
-import {PresetSource, AppService, FILE_SYSTEM_DRIVER_KEY, WOCKER_DATA_DIR_KEY} from "@wocker/core";
+import {
+    ExternalPresetProvider,
+    GithubPresetProvider,
+    PresetSource,
+    AppService,
+    FILE_SYSTEM_DRIVER_KEY,
+    WOCKER_DATA_DIR_KEY
+} from "@wocker/core";
 import {Test} from "@wocker/testing";
 import {vol} from "memfs";
 import {PresetService} from "./PresetService";
+import {InternalPresetProvider} from "../providers/InternalPresetProvider";
 import {PresetRepository} from "../repositories/PresetRepository";
 import {GithubClient} from "../../../makes/GithubClient";
-import {WOCKER_DATA_DIR} from "../../../env";
+import {PRESETS_DIR, WOCKER_DATA_DIR} from "../../../env";
 
 
 jest.mock("../../../makes/GithubClient");
@@ -55,6 +63,9 @@ describe("PresetService.install", (): void => {
             .createTestingModule({
                 providers: [
                     PresetService,
+                    InternalPresetProvider,
+                    GithubPresetProvider,
+                    ExternalPresetProvider,
                     PresetRepository
                 ]
             })
@@ -142,5 +153,39 @@ describe("PresetService.install", (): void => {
         expect(vol.existsSync(`${WOCKER_DATA_DIR}/presets/${PRESET_NAME}`)).toBeFalsy();
         expect(vol.existsSync(`${WOCKER_DATA_DIR}/presets/${PRESET_NAME}@1.0.0/config.json`)).toBeTruthy();
         expect(vol.existsSync(`${WOCKER_DATA_DIR}/presets/${PRESET_NAME}@1.1.0/config.json`)).toBeTruthy();
+    });
+
+    it("returns the installed preset, not an internal one with the same version", async (): Promise<void> => {
+        vol.fromJSON({
+            [`${PRESET_NAME}/config.json`]: JSON.stringify({
+                name: PRESET_NAME,
+                version: "1.0.0"
+            })
+        }, PRESETS_DIR);
+
+        tags.push(tag("v1.0.0"));
+
+        const context = await getContext(),
+              preset = await context.get(PresetService).install("owner/repo", "1.0.0");
+
+        expect(preset.source).toBe(PresetSource.GITHUB);
+    });
+
+    it.each([
+        PRESET_NAME,
+        `${PRESET_NAME}@1.0.0`
+    ])("uninstalls a preset from the \"%s\" directory", async (dirName: string): Promise<void> => {
+        vol.fromJSON({
+            [`presets/${dirName}/config.json`]: JSON.stringify({
+                name: PRESET_NAME,
+                version: "1.0.0"
+            })
+        }, WOCKER_DATA_DIR);
+
+        const context = await getContext();
+
+        await context.get(PresetService).uninstall(PRESET_NAME, "1.0.0");
+
+        expect(vol.existsSync(`${WOCKER_DATA_DIR}/presets/${dirName}`)).toBeFalsy();
     });
 });
